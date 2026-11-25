@@ -1,4 +1,11 @@
-alpaca-py
-pandas
-pandas-ta
-python-dotenv
+fastapi>=0.115,<1
+uvicorn>=0.34,<1
+sqlalchemy>=2.0,<3
+pydantic>=2.10,<3
+pandas>=2.2,<4
+numpy>=2.0,<3
+alpaca-py>=0.42,<1
+python-dotenv>=1,<2
+tzdata>=2025.1
+pytest>=8,<10
+httpx>=0.28,<1
