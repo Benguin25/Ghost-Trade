@@ -16,7 +16,7 @@ transport.py installs bounded connect/read timeouts and disables hidden SDK retr
 
 ## Shared strategy and risk path
 
-runtime.process_bars serves actual-data simulation, paper decisions and historical replay. It validates aligned portfolio bars, marks holdings, rolls daily equity baselines, evaluates exits, and invokes strategy signals through risk approval. Eight baseline strategies and the local logistic model have no brokerage access. ORB requires contiguous one-minute opening bars; VWAP resets by New York date.
+runtime.process_bars serves actual-data simulation, paper decisions and historical replay. It validates aligned portfolio bars, marks holdings, rolls daily equity baselines, evaluates exits, and invokes strategy signals through risk approval. Eight baseline strategies and the local ML models have no brokerage access. ORB requires contiguous one-minute opening bars; VWAP resets by New York date.
 
 Risk enforces valid state, freshness, calendar/time windows, cash/broker buying power, allocation, position/planned-loss/day-loss/trade-count limits, pending-order protection and independently approved exits. Intraday flattening uses the earlier configured cutoff or ten minutes before exchange close. Overnight residuals receive approved liquidation attempts. Daily historical research explicitly permits close-generated next-session intents and overnight positions; this exception is restricted to local research.
 
@@ -34,12 +34,18 @@ historical.py replays aligned candles chronologically in an isolated ledger with
 
 Experiments persist configuration, equity/drawdown, fills and computed metrics. Undefined ratios remain null. Ending holdings are marked; no forced fictional final fill occurs. Corporate actions, dividends and exchange queues remain outside the model.
 
-optimization.py implements chronological train/validation/final-test selection and disjoint walk-forward tests. Candidate selection uses validation expectancy with trade/drawdown gates; only the winner touches final test data. Folds start with fresh capital and are not presented as a continuous portfolio. Jobs are synchronous and bounded in candidate count.
+optimization.py implements chronological train/validation/final-test selection and disjoint walk-forward tests. Candidate selection uses validation expectancy with trade/drawdown gates; only the winner touches final test data. Folds start with fresh capital and are not presented as a continuous portfolio. Legacy research endpoints remain synchronous. The separate jobs.py process consumes a durable SQLite queue with at most 256 candidates, per-attempt time and dataset-bar bounds, cooperative cancellation and explicit interruption resume. Frozen datasets and replay checkpoints are committed outside execution ledgers. Dataset implementation fingerprints prevent mixing results across code/dependency changes. Only completed replay units survive cancellation. A checkpointed final test is reused, never rerun on resume. Search grids and seeded random samples are generated independently of market data.
 
-learning.py fits a regularized logistic baseline using NumPy. Scaling and labels stay inside the training interval. Versioned JSON artifacts hold feature names, weights, cutoff and dataset hash; no executable pickle is loaded. Fixed thresholds produce later-data signals through replay risk approval. Autonomous ML activation is not implemented.
+learning.py fits a regularized NumPy logistic baseline and bounded, seeded scikit-learn Random Forest / gradient-boosting classifiers. All three use cost-adjusted forward labels. Tree inference uses validated numerical JSON arrays; no executable serialization is loaded. Scaling and labels stay inside the training interval. Versioned JSON artifacts hold feature names, weights, cutoff and dataset hash; no executable pickle is loaded. Fixed thresholds produce later-data signals through replay risk approval. Autonomous ML activation is not implemented.
 
 ## API, UI and deployment
 
 FastAPI binds to loopback; mutations require a local token. No raw order or external webhook execution endpoint exists. Credentials and broker account identifiers are excluded from runtime API metadata. Unverified paper accounts hide overview metrics. The dashboard exposes OHLC/EMA/fill markers, strategy/risk controls, historical research, saved experiments and diagnostics.
 
 Additive Runtime, RemoteOrder and Experiment tables preserve initial ledger columns. General schema migrations, retention, supervised operation, native protective orders and exhaustive vendor fault certification remain future work. Browser visual QA is unverified because available computer-use access failed.
+
+## November 25 continuation
+
+Paper dispatch additionally requires fresh reconciliation; risk rejects unverified paper state, and intent age uses decision wall time. Cancellation/fill races and inconsistent snapshots are regression-tested. An actual one-share worker-generated entry and risk-approved exit completed and reconciled flat. Vendor-native bracket children are still unsupported.
+
+The launcher checks port 8000 before spawning workers, starts research below normal priority, and cleans up Windows Python-launcher child processes. Existing ledger schemas are preserved; research uses additive tables in a separate file. Backend reload still requires restart; the session's attempted automatic restart was rejected by tool policy.

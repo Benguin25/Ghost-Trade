@@ -221,7 +221,7 @@ def test_validation_selection_never_runs_losing_candidates_on_test(monkeypatch):
     request=HistoricalRequest(start=START,end=days[-1].close)
     def fake(request,*args,**kwargs):
         calls.append((request.start,request.end,request.strategy.name))
-        return {'trade_count':20,'max_drawdown':.01,'expectancy':2 if request.strategy.name=='rsi' else 1}
+        return {'net_return':.01,'trade_count':20,'max_drawdown':.01,'expectancy':2 if request.strategy.name=='rsi' else 1}
     monkeypatch.setattr('ghosttrade.optimization.replay',fake)
     result=optimize(request,[{'name':'ema'},{'name':'rsi'}],[],days)
     assert result['selected']['name']=='rsi'
@@ -391,3 +391,42 @@ def test_remote_risk_approved_exit_accounts_once(db):
         assert s.get(State,1).cash==100001
         fills=list(s.scalars(select(Fill)))
         assert len(fills)==2 and fills[-1].pnl==1
+
+
+
+def test_stale_reconciliation_blocks_dispatch(db):
+    broker,execution,oid=prepare(db)
+    with transaction(db) as s:
+        data=runtime(s);data['reconciled_at']=(datetime.now(timezone.utc)-timedelta(minutes=10)).isoformat();save_runtime(s,data)
+    with pytest.raises(ValueError,match='stale'):execution.dispatch()
+    assert broker.submissions==0
+
+
+def test_cancel_fill_race_commits_final_fill_once(db):
+    broker,execution,oid=prepare(db)
+    execution.dispatch()
+    control(db,'pause')
+    execution.dispatch()
+    broker.fill(oid,1)
+    broker.orders[oid].status='canceled'
+    execution.reconcile();execution.reconcile()
+    with transaction(db) as s:
+        assert s.get(Order,oid).status=='cancelled'
+        assert s.get(Order,oid).reserved==0
+        assert s.get(Position,'AAPL').qty==1
+        assert len(list(s.scalars(select(Fill))))==1
+
+
+def test_inconsistent_broker_snapshot_rolls_back_fill(db):
+    broker,execution,oid=prepare(db)
+    execution.dispatch();broker.fill(oid,1)
+    broker.cash-=100
+    with pytest.raises(ValueError):execution.reconcile()
+    with transaction(db) as s:
+        assert s.get(Order,oid).filled==0
+        assert s.get(Position,'AAPL') is None
+        assert not list(s.scalars(select(Fill)))
+        assert not runtime(s)['reconciled']
+    broker.cash+=100
+    execution.reconcile()
+    with transaction(db) as s:assert s.get(Order,oid).filled==1

@@ -79,7 +79,7 @@ class MarketData:
             self._put(key,records)
         return [MarketSession(s['date'],datetime.fromisoformat(s['open']),datetime.fromisoformat(s['close'])) for s in records]
 
-    def fetch(self, symbols, interval, start, end, *, now=None, refresh=False):
+    def fetch(self, symbols, interval, start, end, *, now=None, refresh=False, check=None):
         now=now or datetime.now(UTC)
         if interval not in FRAMES or any(t.tzinfo is None for t in (start,end,now)) or not start < end <= now:
             raise SafetyError('Require aware past range and supported timeframe')
@@ -89,6 +89,7 @@ class MarketData:
         sessions=self.sessions(start.astimezone(NY).date(),end.astimezone(NY).date())
         result=[]
         for session in sessions:
+            if check: check()
             if session.open >= end or session.close < start:
                 continue
             key='iex:minute:v1:'+session.date+':'+','.join(sorted(symbols))

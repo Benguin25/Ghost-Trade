@@ -25,6 +25,8 @@ def approve(session, signal: Signal, candle: Candle, now: datetime) -> Approval:
     state = session.get(State, 1)
     cfg = RiskConfig(**state.risk)
     reject = lambda reason: Approval(0, 0, reason)
+    if data.get('execution_mode') == 'alpaca_paper' and not data.get('reconciled'):
+        return reject('broker reconciliation required')
     if signal.side == "hold":
         return reject("hold")
     if now.tzinfo is None or signal.timestamp.tzinfo is None:

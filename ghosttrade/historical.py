@@ -31,8 +31,8 @@ class HistoricalRequest(StrictModel):
         import re
         if self.start.tzinfo is None or self.end.tzinfo is None or not self.start<self.end:
             raise ValueError('Ordered aware date range required')
-        if (self.end-self.start).days>366 or len(self.symbols)!=len(set(self.symbols)) or any(not re.fullmatch(r'[A-Z][A-Z0-9.]{0,9}',s) for s in self.symbols):
-            raise ValueError('Invalid symbols or range exceeds one year')
+        if (self.end-self.start).days>3660 or len(self.symbols)!=len(set(self.symbols)) or any(not re.fullmatch(r'[A-Z][A-Z0-9.]{0,9}',s) for s in self.symbols):
+            raise ValueError('Invalid symbols or range exceeds ten years')
         if self.strategy.name=='orb' and self.interval!='1m':
             raise ValueError('Opening range strategy requires 1m data')
         return self
@@ -71,7 +71,7 @@ def metrics(observations, fills, capital):
         trades=fills,benchmark_return=benchmark,benchmark='Equal-weight aligned watchlist gross buy-and-hold')
 
 
-def replay(request, bars, sessions, *, strategy_override=None):
+def replay(request, bars, sessions, *, strategy_override=None, check=None):
     if not bars:
         raise ValueError('No historical bars available')
     groups=defaultdict(dict)
@@ -101,6 +101,7 @@ def replay(request, bars, sessions, *, strategy_override=None):
             skipped=0
             previous=None
             for timestamp,batch in sorted(groups.items()):
+                if check: check()
                 if timestamp>request.end: break
                 day=timestamp.astimezone(NY).date().isoformat()
                 session=calendar.get(day)

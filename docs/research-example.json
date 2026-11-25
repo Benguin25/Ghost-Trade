@@ -1,0 +1,45 @@
+{
+  "backtest": {
+    "symbols": [
+      "SPY"
+    ],
+    "start": "2026-11-02T00:00:00Z",
+    "end": "2026-11-25T00:00:00Z",
+    "interval": "1m",
+    "capital": 5000,
+    "slippage_bps": 2,
+    "spread_bps": 2,
+    "commission_per_share": 0.005
+  },
+  "operation": "optimize",
+  "candidates": [
+    {
+      "name": "ema"
+    },
+    {
+      "name": "rsi"
+    },
+    {
+      "name": "vwap"
+    },
+    {
+      "name": "orb"
+    },
+    {
+      "name": "momentum"
+    },
+    {
+      "name": "bollinger"
+    },
+    {
+      "name": "macd"
+    },
+    {
+      "name": "combined"
+    }
+  ],
+  "min_trades": 5,
+  "max_drawdown": 0.1,
+  "max_seconds": 3600,
+  "max_bars": 500000
+}

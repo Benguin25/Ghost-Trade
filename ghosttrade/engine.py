@@ -25,7 +25,7 @@ def process_signal(session, signal, candle, now):
     result = approval.reason
     if approval.qty:
         order = SimulationBroker(session).submit(signal, approval, key)
-        if runtime(session).get("execution_mode") == "market_simulation":
+        if runtime(session).get("execution_mode") in ("market_simulation", "alpaca_paper"):
             order.created_at = now.isoformat()
         if runtime(session).get("execution_mode") == "alpaca_paper":
             session.add(RemoteOrder(id=key))

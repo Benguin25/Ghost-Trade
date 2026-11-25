@@ -24,12 +24,8 @@ class ControlRequest(StrictModel):
     action: Literal["start", "pause", "stop", "kill", "clear-kill", "cancel", "flatten"]
 
 
-class ResearchRequest(StrictModel):
-    backtest: HistoricalRequest
-    candidates: list[StrategyConfig] = Field(default_factory=lambda:[StrategyConfig()],min_length=1,max_length=16)
-    operation: Literal["optimize", "walk_forward", "ml_compare"] = "optimize"
-    min_trades: int = Field(default=5,ge=1)
-    max_drawdown: float = Field(default=.1,ge=0,le=1)
+from .jobs import ResearchRequest, JobStore
+from .search import SearchSpace
 
 
 class ComparisonRequest(StrictModel):
@@ -123,8 +119,8 @@ def create_app(db_engine=None, api_token=None):
             raise HTTPException(422, "Invalid symbol")
         with transaction(app.state.db) as session:
             state = session.get(State, 1)
-            if state.mode != "stopped" or state.cursor:
-                raise HTTPException(409, "Configure watchlist before first replay")
+            if state.mode != "stopped" or list(session.scalars(select(Position))) or list(session.scalars(select(Order).where(Order.status.in_(ACTIVE)))):
+                raise HTTPException(409, "Stop and clear positions and pending orders before editing watchlist")
             state.watchlist = symbols
             event(session, "configuration", "Watchlist updated")
         return {"symbols": symbols}
@@ -156,7 +152,10 @@ def create_app(db_engine=None, api_token=None):
             cfg=request.backtest
             from .historical import warmup_days
             bars,sessions=MarketData.configured().fetch(cfg.symbols,cfg.interval,cfg.start-timedelta(days=warmup_days(cfg)),cfg.end)
-            if request.operation=='ml_compare':
+            if request.operation=='backtest':
+                from .historical import replay
+                result=replay(cfg,bars,sessions)
+            elif request.operation=='ml_compare':
                 result=compare_ml(cfg,bars,sessions)
             else:
                 operation=optimize if request.operation=='optimize' else walk_forward
@@ -165,6 +164,31 @@ def create_app(db_engine=None, api_token=None):
             raise HTTPException(422 if isinstance(exc,ValueError) else 503,
                 'Research failed closed: '+public_error(exc)) from None
         return persist_research(request.model_dump(mode='json'),result)
+
+    @app.post("/api/research/candidates", dependencies=[Depends(authorize)])
+    def generate_candidates(request: SearchSpace):
+        from .search import generate
+        try: return [c.model_dump() for c in generate(request)]
+        except ValueError as exc: raise HTTPException(422, str(exc)) from None
+
+    @app.post("/api/research/jobs", dependencies=[Depends(authorize)])
+    def queue_research(request: ResearchRequest):
+        return JobStore().submit(request)
+
+    @app.get("/api/research/jobs")
+    def research_jobs():
+        return JobStore().list()
+
+    @app.get("/api/research/jobs/{identity}")
+    def research_job(identity: str):
+        try: return JobStore().get(identity)
+        except KeyError: raise HTTPException(404, 'Research job not found') from None
+
+    @app.post("/api/research/jobs/{identity}/{action}", dependencies=[Depends(authorize)])
+    def research_job_action(identity: str, action: Literal['cancel','resume']):
+        try: return JobStore().action(identity, action)
+        except KeyError: raise HTTPException(404, 'Research job not found') from None
+        except ValueError as exc: raise HTTPException(409, str(exc)) from None
 
     @app.get("/api/candles")
     def candles():

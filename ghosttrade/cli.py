@@ -9,6 +9,8 @@ from .errors import public_error
 
 
 def main():
+    from dotenv import load_dotenv
+    load_dotenv()
     parser=argparse.ArgumentParser(description='GhostTrade paper-only tools')
     commands=parser.add_subparsers(dest='command',required=True)
     commands.add_parser('verify',help='Read-only paper credentials, clock and data check; never submits orders')
@@ -19,8 +21,23 @@ def main():
     run.add_argument('--interval',choices=['1m','5m','15m','1h','1d'],default='5m')
     run.add_argument('--strategy',choices=['ema','rsi','vwap','orb','momentum','bollinger','macd','combined'],default='ema')
     run.add_argument('--capital',type=float,default=100000)
+    queue=commands.add_parser('research',help='Queue a durable research job from a JSON configuration')
+    queue.add_argument('configuration')
+    jobs=commands.add_parser('jobs',help='List durable research jobs')
+    action=commands.add_parser('job',help='Inspect, cancel or resume a research job')
+    action.add_argument('id')
+    action.add_argument('--action',choices=['cancel','resume'])
     args=parser.parse_args()
     try:
+        if args.command in ('research','jobs','job'):
+            from .jobs import JobStore
+            from pathlib import Path
+            store=JobStore()
+            if args.command=='research': result=store.submit(json.loads(Path(args.configuration).read_text(encoding='utf-8')))
+            elif args.command=='jobs': result=store.list()
+            else: result=store.action(args.id,args.action) if args.action else store.get(args.id)
+            print(json.dumps(result,indent=2))
+            return
         market=MarketData.configured()
         if args.command=='verify':
             from alpaca.trading.requests import GetOrdersRequest

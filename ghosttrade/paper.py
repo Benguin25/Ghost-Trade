@@ -169,6 +169,9 @@ class PaperExecution:
                 if not data.get('reconciled'):
                     raise SafetyError('Cannot dispatch before reconciliation')
                 state=s.get(State,1)
+                verified_at=datetime.fromisoformat(data['reconciled_at']) if data.get('reconciled_at') else None
+                if verified_at is None or verified_at.tzinfo is None or not 0 <= (datetime.now(timezone.utc)-verified_at).total_seconds() <= RiskConfig(**state.risk).stale_seconds:
+                    raise SafetyError('Broker reconciliation is stale; dispatch blocked')
                 intent=s.get(RemoteOrder,client_id)
                 order=s.get(Order,client_id)
                 stale=(datetime.now(timezone.utc)-datetime.fromisoformat(order.created_at)).total_seconds()>RiskConfig(**state.risk).stale_seconds

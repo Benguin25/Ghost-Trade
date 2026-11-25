@@ -24,3 +24,7 @@ Work continued on ghosttrade-v2 with the initial v2 implementation already uncom
 ## Actual-data and paper execution extension
 
 Added calendar-aware IEX polling/cache, isolated execution modes, bounded transport, paper outbox/reconciliation, real-history replay, validation/walk-forward research and a local classifier. Existing root/legacy entrypoints remain unchanged. Actual credentials were used only for read-only checks and historical downloads; no credentials were printed. Four pre-existing paper positions prevented fresh-ledger bootstrap as intended. No orders were submitted. The user requested a fresh paper account and later explicitly authorized committing/pushing this branch. See the current roadmap for limits; older audit sections describe earlier milestones.
+
+## November 25 continuation audit
+
+Fresh-account read-only verification and one controlled whole-share autonomous paper round trip completed; holdings and open orders reconciled to zero. Added stale-reconciliation dispatch protection and fault regression tests. Added a separate durable research queue, bounded candidate generation and local tree-model comparison. No native brackets, autonomous ML activation or statistically validated discovery registry is claimed. Existing database records and legacy sources were preserved. Browser QA and automatic restart were blocked by tool policy; see current verification notes.

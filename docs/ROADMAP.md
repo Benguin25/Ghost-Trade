@@ -12,21 +12,25 @@
 - Local NumPy logistic classifier, training-only scaling/horizon labels, versioned JSON artifacts and later-data comparison against all eight baselines when using 1m.
 - Dashboard candle/EMA/fill markers, strategy controls, historical research forms, saved experiments and execution-mode diagnostics. Windows launcher, read-only connectivity CLI and research CLI.
 
-## Verification boundary
+## November 25 additions
 
-Offline tests cover transactional accounting, remote lifecycle failure injection and causal/research boundaries. Actual credentials authenticated. Real IEX history, ML comparison and historical selection/walk-forward checks ran. Initial supplied paper account had four unmanaged positions, so bootstrap correctly blocked. User requested a fresh paper account; creating it and updating local keys is a dashboard step, not an API action performed here. No broker orders were submitted. Markets were closed at the later pipeline check.
-
-Browser host was unavailable; native Chrome access also stopped because the tool could not verify its URL. Production build and HTTP checks do not replace visual QA.
+- Verified open-session IEX ingestion and a controlled autonomous one-share paper entry and risk-approved exit; confirmed flat broker state afterward. Configuration restored, execution stopped.
+- Fresh reconciliation required at dispatch; unverified paper risk decisions blocked; additional cancellation/fill race and snapshot rollback coverage.
+- Durable separate-process research queue, API/UI/CLI controls, cancellation, frozen-data/checkpoint resume, implementation compatibility checks and bounded resources.
+- Up to 256 candidates, grid and seeded random candidate generation; validation also requires positive net return and expectancy.
+- Local Random Forest and gradient boosting alongside logistic, reproducible JSON artifacts, library-equivalent inference tests and cost-adjusted labels.
+- Real SPY comparison across seven timeframe-compatible baselines and three ML models. Small development sample, not profitability evidence.
+- Windows launcher occupied-port check, separate low-priority research process and child-process cleanup.
 
 ## Remaining work, in priority order
 
-1. Finish the user's fresh Alpaca paper account setup, update local keys, run the read-only verifier, then observe an actual risk-approved paper entry/partial-fill/cancel/exit during an open session. Mock coverage is not vendor certification.
-2. Broker-native protective brackets with independent approval for every child order; conservative recovery tooling for unresolved submissions, external activity and corporate actions. Current unknown outcomes deliberately fail closed.
-3. Expand vendor fault tests: asynchronous cancel/fill races, broker corrections, regulatory fees, extended outages and multi-day remote supervision. Current cash/position mismatch handling blocks rather than guessing.
-4. Optional WebSocket transport, richer late-revision tracking and corporate-action-adjusted history. Current live ingestion uses REST polling; complete-minute aggregation excludes sparse intervals.
-5. Research improvements: durable background jobs/progress/cancellation, sensitivity visualizations, configurable historical ranking objectives, richer benchmark/corporate-action models and statistical multiple-testing controls. Candidate grids are bounded and selection defaults to expectancy.
-6. ML walk-forward retraining, model registry/activation UI, drift monitoring, artifact compatibility policy and prospective validation. ML currently executes only in isolated historical research.
-7. Desktop/mobile browser visual QA, richer chart navigation/timeframes, model diagnostics and portfolio performance breakdowns. Existing charts and research controls compile but are not visually certified.
-8. General migrations, decimal accounting, retention/export, supervised Windows service, disaster recovery, remote authentication/TLS and signed replay-protected webhooks. External execution webhooks remain unavailable.
+1. Native broker protective brackets with independently approved child orders. Current close-triggered exits require worker health and fresh data.
+2. Actual broker cancellation, partial fills, uncertain submission and restart fault certification. Normal entry/exit passed; deterministic tests do not establish vendor fault behavior. Automatic restart attempt was blocked by tool policy.
+3. Full discovery pipeline: configurable profitability/profit-factor/stability gates, sensitivity analysis, robust uncertainty and multiple-testing controls, qualified-candidate registry. Current optimization selects on positive validation expectancy with trade/drawdown/net-return gates.
+4. ML calibration, richer features/targets, purged model-selection folds, retraining, XGBoost/ensemble evaluation and drift monitoring. All models remain research-only, with no shadow/live model activation UI.
+5. Corporate actions, late-history revisions, richer missing-data reporting, larger-universe/long-period performance and crash-durable partial-download snapshots. Finalized day cache is reused; pre-snapshot incomplete downloads can refetch.
+6. Cash-reserve/exposure/cooldown/trailing-stop controls and more complete portfolio analytics. Existing hard capital/position/day-loss/order limits remain enforced.
+7. Browser visual QA, interactive chart improvements and full dashboard polish. Browser host and URL-verification restrictions again blocked visual inspection.
+8. Full schema migrations, decimal accounting, supervised Windows service, durable process health for research, retention/export and disaster recovery. Queue progress exposes update time, not a standalone supervisor heartbeat.
 
-Legacy sources remain preserved. Do not claim strategies are profitable based on development samples. See VERIFICATION.md for measured checks and README.md for exact startup modes.
+Legacy sources remain preserved. No real-money execution or automatic model activation exists. See VERIFICATION.md for measured checks and README.md for startup/research instructions.

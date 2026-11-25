@@ -45,9 +45,9 @@ Set `APCA_API_KEY_ID` and `APCA_API_SECRET_KEY` locally. Check credentials witho
 .\.venv\Scripts\python -m ghosttrade.cli verify
 ```
 
-Paper bootstrap requires a flat dedicated account without open orders. The credentials checked during development authenticated, but their account had four existing positions. No holdings were imported or broker orders submitted.
+Paper bootstrap requires a flat dedicated account without open orders. The fresh account authenticated and completed a controlled one-share paper entry/exit on November 25, 2026. It reconciled flat afterward; original strategy/risk settings were restored and execution was stopped. This verifies one normal lifecycle, not all vendor fault cases.
 
-To start fresh, follow [Alpaca's reset instructions](https://docs.alpaca.markets/us/docs/paper-trading#reset-your-paper-trading-account): click the paper account number at upper left, choose **Open New Paper Account**, generate new keys and replace their values in local `.env`. Restart GhostTrade. Keep the old account for reference; never paste keys in chat. A ledger bound to another account needs a new database path.
+A ledger bound to another account needs a new database path. Never reset the ledger to hide unresolved orders or existing holdings.
 
 | Environment variable | Purpose |
 | --- | --- |
@@ -55,6 +55,7 @@ To start fresh, follow [Alpaca's reset instructions](https://docs.alpaca.markets
 | APCA_API_KEY_ID / APCA_API_SECRET_KEY | Actual IEX data and paper execution |
 | GHOSTTRADE_MODE | Default simulation; three supported modes above |
 | GHOSTTRADE_DB | Manual default sqlite:///data/ghosttrade.db |
+| GHOSTTRADE_RESEARCH_DB | Separate durable research queue; default data/research.db |
 | GHOSTTRADE_MARKET_DB | Cache; default data/market.db |
 | GHOSTTRADE_TICK_SECONDS | Simulation default 1 second; market default 15, minimum 5 |
 
@@ -78,15 +79,41 @@ Backtesting and Strategy Lab support symbols, dates, capital, strategies and exe
 
 Daily replay holds overnight and fills close signals no earlier than next-session open. Intraday replay attempts end-of-day flattening. Stops evaluate closes. Ending holdings remain marked, not fictitiously liquidated. Metrics include returns, win rate, profit factor, drawdown, expectancy, wins/losses, closed orders, daily Sharpe/Sortino, fees and a gross benchmark. Undefined values stay null. Corporate actions, dividends, taxes and exchange queues are not modeled.
 
-Optimization accepts up to 16 candidates. Chronological 60/20/20 session splits select on validation expectancy with trade/drawdown gates, then run only the selected configuration on final test data. Walk-forward uses expanding context and disjoint five-session tests after at least ten training and five validation sessions. Each fold starts with fresh capital. Research jobs are synchronous. Repeated manual test inspection can still overfit.
+Optimization accepts up to 256 candidates. Chronological 60/20/20 session splits select on positive validation expectancy and net return with minimum-trade and drawdown gates. Only the winner runs on final test data; no qualifying candidate means no final-test run. Walk-forward uses disjoint later folds, each with fresh capital. No automatic activation or statistical significance claim is made. Repeated independent experiments on the same final interval can still overfit.
 
-A local NumPy logistic classifier fits/scales training data only. Forward labels stay inside the training cutoff. JSON artifacts record weights, features, cutoff and dataset hash. Fixed thresholds emit risk-reviewed replay signals. Choose one symbol and 1m to compare all eight baselines; other intervals omit ORB. Classification diagnostics are separate from trading results. Autonomous ML activation remains unimplemented.
+Local logistic regression, Random Forest and gradient boosting use the same six causal inputs, a fixed seed and cost-adjusted future-return labels. Labels end within training; later evaluation never selects models or thresholds. Forests and boosting use 32 shallow trees, trained locally on one CPU. Artifacts contain JSON numerical arrays, never executable pickle. Exported tree probabilities are tested against scikit-learn. Choose one symbol and 1m to compare all eight baselines; other intervals omit ORB. These models remain historical research only: activation, calibration, drift monitoring and ML walk-forward retraining are not implemented.
+
+### Automated research jobs
+
+Restart the application after upgrading (Ctrl+C in its original launcher, then run the chosen `start.ps1` command). The launcher starts a separate research process at below-normal priority. In **Strategy Lab**, configure symbols, dates, timeframe, capital and costs; enter candidate JSON or generate a seeded EMA search; choose **Select on validation**, **Walk-forward**, or **Train local ML & compare**. The queue displays progress and supports Cancel, Resume and View results. The ten-stock preset includes SPY, QQQ, AAPL, MSFT, NVDA, TSLA, AMD, AMZN, META and GOOGL. Runs accept up to ten years subject to actual availability and the bar/time budgets.
+
+Jobs persist in a separate SQLite database. They snapshot the actual dataset and checkpoint completed replay units. Interrupted jobs require explicit Resume; already completed units, including final evaluation, are reused. Code/dependency changes refuse checkpoint mixing: create a new job. Cancellation is cooperative between downloads and during replay; an in-flight request or bounded model fit must finish first. Each resumed attempt has a fresh compute-time budget. Defaults are one hour and 500,000 aggregate bars, configurable through the job API or JSON. There is no synthetic fallback.
+
+CLI alternative (no dashboard token needed for local CLI):
+
+```powershell
+.\.venv\Scripts\python -m ghosttrade.cli research docs/research-example.json
+.\.venv\Scripts\python -m ghosttrade.cli jobs
+.\.venv\Scripts\python -m ghosttrade.cli job JOB_ID
+.\.venv\Scripts\python -m ghosttrade.cli job JOB_ID --action cancel
+.\.venv\Scripts\python -m ghosttrade.cli job JOB_ID --action resume
+```
+
+When not using the launcher, start the queue consumer in its own terminal:
+
+```powershell
+.\.venv\Scripts\python -m ghosttrade.jobs
+```
+
+To activate **traditional-strategy paper execution**, choose `alpaca_paper`, verify the connection, configure risk and strategy while paused/stopped, enter the local control token, then click Start. Historical results never activate execution automatically. To stop safely with a flat account, request Close positions during market hours, wait for confirmed fills and zero pending orders, then Stop and Ctrl+C. Stop alone leaves holdings. Never delete a ledger to recover an uncertain order.
+
+Single synchronous historical replay remains available:
 
 ```powershell
 .\.venv\Scripts\python -m ghosttrade.cli backtest --symbols SPY --start 2026-11-02T00:00:00Z --end 2026-11-24T00:00:00Z --interval 15m --strategy ema
 ```
 
-Research APIs: `/api/historical-backtest`, `/api/research`, `/api/experiments`. Synthetic tools remain explicitly labeled.
+Research APIs: `/api/research/jobs`, `/api/research/jobs/{id}`, `/api/research/jobs/{id}/cancel`, `/api/research/jobs/{id}/resume`, `/api/research/candidates`. Legacy synchronous `/api/historical-backtest`, `/api/research`, `/api/experiments` remain available. Synthetic tools remain explicitly labeled.
 
 ## Verification
 
@@ -96,4 +123,4 @@ cd frontend
 npm run build
 ```
 
-See [verification](docs/VERIFICATION.md), [architecture](docs/ARCHITECTURE.md) and [roadmap](docs/ROADMAP.md). Actual IEX downloads, multi-day replay, ML comparison and selection/walk-forward checks ran. Broker lifecycle failures use mocks; an actual paper order round trip remains unverified. Browser visual QA was blocked by browser-host and native URL-verification failures.
+See [verification](docs/VERIFICATION.md), [architecture](docs/ARCHITECTURE.md) and [roadmap](docs/ROADMAP.md). Actual IEX downloads, multi-day replay, ML comparison and selection/walk-forward checks ran. A controlled one-share paper round trip completed; fault cases still rely on offline tests. Browser visual QA was blocked by browser-host and native URL-verification failures.

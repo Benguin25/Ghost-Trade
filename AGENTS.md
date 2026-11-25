@@ -24,3 +24,6 @@ Read docs/ARCHITECTURE.md, docs/AUDIT.md and docs/ROADMAP.md first. This reposit
 - All broker network calls stay outside SQLite transactions; confirmed fill deltas and ledger state commit together.
 - Daily-research window exceptions apply only to isolated local replay, never to autonomous paper execution.
 - Review the bounded SDK transport hook when upgrading alpaca-py. Tests must not require credentials or network access.
+
+- Research jobs own a separate database and OS-locked process. Resume only against the frozen dataset and matching implementation fingerprint; never mix checkpoint versions or repeat completed final evaluations.
+- Tree models serialize numerical JSON only. Keep all ML research-only until explicit activation, artifact validation and independent execution-risk integration are implemented.
